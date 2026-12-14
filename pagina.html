@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Clínica Bot | Laboratório de recepção</title>
+<style>
+:root{color-scheme:light;--ink:#203b36;--muted:#526b63;--paper:#f3f6ef;--edge:#dce6db;--green:#204e43;--mint:#e2eedf;--warm:#f7e8bc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1140px;padding:24px clamp(15px,4vw,44px) 40px;margin:auto}
+header{background:var(--green);color:#fffdf4;padding:clamp(18px,4vw,34px);border-radius:18px}
+.kicker{font-size:.81rem;letter-spacing:.09em;text-transform:uppercase;font-weight:800}
+h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.08;letter-spacing:-.04em;margin:.25em 0}
+h2{font-size:1.22rem;margin:.1em 0 .28em}
+p{margin:.45em 0}.intro{max-width:55ch;color:#e3f1e8}
+.note{padding:11px 15px;border-radius:9px;background:var(--warm);margin:14px 0 19px;color:#3d3b27}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+section{min-width:0;background:#fff;border:1px solid var(--edge);border-radius:14px;padding:clamp(12px,2.5vw,24px)}
+.help,.empty,small{color:var(--muted)}label{display:block;font-weight:700;margin-top:13px}
+select,button{font:inherit;min-height:44px;border-radius:8px;border:1px solid #a5b9ab;padding:8px 12px}
+select{width:100%;margin-top:3px;background:#fbfdf9;color:var(--ink)}
+button{background:#fff;color:var(--green);font-weight:720;cursor:pointer}
+button.primary{color:white;background:var(--green);border-color:var(--green)}
+button:disabled{opacity:.53;cursor:not-allowed}
+button:focus-visible,select:focus-visible{outline:3px solid #297c65;outline-offset:3px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.msg{background:#e7f3e8;padding:10px;border-radius:8px;margin-top:14px;min-height:54px}.msg[data-error=true]{background:#ffebe0;color:#743723}
+.queue{padding:0;list-style:none}.ticket{border:1px solid var(--edge);border-radius:9px;padding:10px;margin:8px 0}
+.ticket strong{display:block}.ticket span{display:inline-block;background:var(--mint);border-radius:16px;padding:2px 8px;margin:3px 0;font-size:.84rem}
+.ticket[data-state=aguarda_aprovacao] span,.ticket[data-state=aguarda_recepcao] span{background:var(--warm)}
+.history{margin-top:16px}.history ol{padding-left:23px;color:var(--muted)}
+.footer{margin-top:12px}.footrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+@media(max-width:730px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="kicker">Clínica Bot · Demonstração</div><h1>Recepção e agenda</h1><p class="intro">Veja o que o agente pode preparar e o que só a recepção pode decidir.</p></header>
+<p class="note"><strong>Ambiente fictício.</strong> Agenda e equipe inventadas. O agente é simulado; a demo não acessa prontuários, WhatsApp nem serviços de IA.</p>
+<div class="grid">
+<section aria-labelledby="agente-titulo"><h2 id="agente-titulo">1. Agente simulado</h2><p class="help">Escolha uma solicitação e proponha um horário. Isso não faz uma reserva.</p>
+<label for="request">Solicitação fictícia</label><select id="request"></select>
+<label for="slot">Horário livre · dia de demonstração · Brasília</label><select id="slot"></select>
+<div class="actions"><button id="propose" class="primary" type="button">Propor horário</button></div>
+<label for="reason">Motivo administrativo para encaminhar</label><select id="reason"></select>
+<div class="actions"><button id="handoff" type="button">Encaminhar à recepção</button></div>
+<div id="agent-msg" class="msg" role="status">Nenhuma ação enviada.</div>
+</section>
+<section aria-labelledby="recepcao-titulo"><h2 id="recepcao-titulo">2. Mesa da recepção</h2><p class="help">Neste simulador, você representa a recepção. Só sua decisão reserva o horário.</p>
+<ul id="queue" class="queue"></ul>
+<div id="reception-msg" class="msg" role="status">Nenhuma decisão tomada.</div>
+</section>
+</div>
+<section class="history" aria-labelledby="registro-titulo"><div class="footrow"><h2 id="registro-titulo">Histórico da simulação</h2><button id="reset" type="button">Reiniciar demo</button></div>
+<ol id="audit"><li>Nenhuma atividade.</li></ol>
+<small>A simulação roda apenas nesta página. Recarregar apaga a fila e o histórico.</small>
+</section>
+<p class="footer"><small>Escopo administrativo: sem diagnóstico, recomendação médica, contato real ou implantação em clínica.</small></p>
+</main>
+<script>/* AGENDA_MODULE */</script>
+<script>/* UI_MODULE */</script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Clínica Bot | Laboratório de recepção</title>
+<style>
+:root{color-scheme:light;--ink:#203b36;--muted:#526b63;--paper:#f3f6ef;--edge:#dce6db;--green:#204e43;--mint:#e2eedf;--warm:#f7e8bc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1140px;padding:24px clamp(15px,4vw,44px) 40px;margin:auto}
+header{background:var(--green);color:#fffdf4;padding:clamp(18px,4vw,34px);border-radius:18px}
+.kicker{font-size:.81rem;letter-spacing:.09em;text-transform:uppercase;font-weight:800}
+h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.08;letter-spacing:-.04em;margin:.25em 0}
+h2{font-size:1.22rem;margin:.1em 0 .28em}
+p{margin:.45em 0}.intro{max-width:55ch;color:#e3f1e8}
+.note{padding:11px 15px;border-radius:9px;background:var(--warm);margin:14px 0 19px;color:#3d3b27}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+section{min-width:0;background:#fff;border:1px solid var(--edge);border-radius:14px;padding:clamp(12px,2.5vw,24px)}
+.help,.empty,small{color:var(--muted)}label{display:block;font-weight:700;margin-top:13px}
+select,button{font:inherit;min-height:44px;border-radius:8px;border:1px solid #a5b9ab;padding:8px 12px}
+select{width:100%;margin-top:3px;background:#fbfdf9;color:var(--ink)}
+button{background:#fff;color:var(--green);font-weight:720;cursor:pointer}
+button.primary{color:white;background:var(--green);border-color:var(--green)}
+button:disabled{opacity:.53;cursor:not-allowed}
+button:focus-visible,select:focus-visible{outline:3px solid #297c65;outline-offset:3px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.msg{background:#e7f3e8;padding:10px;border-radius:8px;margin-top:14px;min-height:54px}.msg[data-error=true]{background:#ffebe0;color:#743723}
+.queue{padding:0;list-style:none}.ticket{border:1px solid var(--edge);border-radius:9px;padding:10px;margin:8px 0}
+.ticket strong{display:block}.ticket span{display:inline-block;background:var(--mint);border-radius:16px;padding:2px 8px;margin:3px 0;font-size:.84rem}
+.ticket[data-state=aguarda_aprovacao] span,.ticket[data-state=aguarda_recepcao] span{background:var(--warm)}
+.history{margin-top:16px}.history ol{padding-left:23px;color:var(--muted)}
+.footer{margin-top:12px}.footrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+@media(max-width:730px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="kicker">Clínica Bot · Demonstração</div><h1>Recepção e agenda</h1><p class="intro">Veja o que o agente pode preparar e o que só a recepção pode decidir.</p></header>
+<p class="note"><strong>Ambiente fictício.</strong> Agenda e equipe inventadas. O agente é simulado; a demo não acessa prontuários, WhatsApp nem serviços de IA.</p>
+<div class="grid">
+<section aria-labelledby="agente-titulo"><h2 id="agente-titulo">1. Agente simulado</h2><p class="help">Escolha uma solicitação e proponha um horário. Isso não faz uma reserva.</p>
+<label for="request">Solicitação fictícia</label><select id="request"></select>
+<label for="slot">Horário livre · dia de demonstração · Brasília</label><select id="slot"></select>
+<div class="actions"><button id="propose" class="primary" type="button">Propor horário</button></div>
+<label for="reason">Motivo administrativo para encaminhar</label><select id="reason"></select>
+<div class="actions"><button id="handoff" type="button">Encaminhar à recepção</button></div>
+<div id="agent-msg" class="msg" role="status">Nenhuma ação enviada.</div>
+</section>
+<section aria-labelledby="recepcao-titulo"><h2 id="recepcao-titulo">2. Mesa da recepção</h2><p class="help">Neste simulador, você representa a recepção. Só sua decisão reserva o horário.</p>
+<ul id="queue" class="queue"></ul>
+<div id="reception-msg" class="msg" role="status">Nenhuma decisão tomada.</div>
+</section>
+</div>
+<section class="history" aria-labelledby="registro-titulo"><div class="footrow"><h2 id="registro-titulo">Histórico da simulação</h2><button id="reset" type="button">Reiniciar demo</button></div>
+<ol id="audit"><li>Nenhuma atividade.</li></ol>
+<small>A simulação roda apenas nesta página. Recarregar apaga a fila e o histórico.</small>
+</section>
+<p class="footer"><small>Escopo administrativo: sem diagnóstico, recomendação médica, contato real ou implantação em clínica.</small></p>
+</main>
+<script>/* Motor administrativo para demonstração; nenhum conector de clínica. */
+(function (root) {
+  'use strict';
+  const reasons = Object.freeze({excecao:'Exceção de agenda',humano:'Solicitou falar com a recepção',alteracao:'Alteração ou cancelamento'});
+  const requests = Object.freeze({
+    'demo-01':Object.freeze({name:'Pessoa fictícia 01', service:'primeiro'}),
+    'demo-02':Object.freeze({name:'Pessoa fictícia 02', service:'retorno'}),
+    'demo-03':Object.freeze({name:'Pessoa fictícia 03', service:'primeiro'})
+  });
+  const slots = Object.freeze([
+    ['s01','08:30','Equipe Demo A','primeiro'],['s02','09:00','Equipe Demo A','primeiro'],['s03','09:30','Equipe Demo B','retorno'],
+    ['s04','10:30','Equipe Demo B','retorno'],['s05','14:00','Equipe Demo A','primeiro'],['s06','15:00','Equipe Demo B','retorno']
+  ].map(([id,time,team,service])=>Object.freeze({id,time,team,service})));
+  const findSlot=id=>slots.find(s=>s.id===id);
+  const own=(obj,key)=>typeof key==='string'&&Object.hasOwn(obj,key);
+  const fail=(code,message)=>({ok:false,code,message});
+  function createAgenda(){
+    const queue=[], audit=[];
+    let seq=0;
+    const result = (code,message,extra={})=>({ok:true,code,message,...extra});
+    const views=()=>({queue:queue.map(x=>({...x})),audit:audit.map(x=>({...x})),
+      slots:slots.map(x=>({...x,status:queue.some(q=>q.slot===x.id&&q.status==='confirmado')?'ocupado':'livre'}))});
+    const log=(actor,event,item)=>{audit.push({n:audit.length+1,actor,event,id:item.id});};
+    const isBooked=id=>queue.some(x=>x.slot===id&&x.status==='confirmado');
+    const strict=(args,keys)=>args!==null && typeof args==='object'&&!Array.isArray(args)&&
+      Object.keys(args).length===keys.length&&keys.every(k=>own(args,k)&&typeof args[k]==='string');
+    const agentTools=Object.freeze({
+      listar_horarios:['solicitacao'], propor_horario:['solicitacao','horario'],
+      encaminhar_recepcao:['solicitacao','motivo']
+    });
+    function agent(name,args){
+      if(!own(agentTools,name))return fail('ferramenta_nao_permitida','A ferramenta não está disponível para o agente.');
+      if(!strict(args,agentTools[name])||!own(requests,args.solicitacao))return fail('dados_invalidos','Use apenas as opções fictícias do simulador.');
+      const ref=args.solicitacao,request=requests[ref];
+      if(name==='listar_horarios'){
+        return result('horarios','Horários compatíveis nesta agenda fictícia.',{
+          slots:slots.filter(x=>x.service===request.service&&!isBooked(x.id)).map(x=>({...x}))
+        });
+      }
+      if(name==='propor_horario'){
+        const slot=findSlot(args.horario);
+        if(!slot||slot.service!==request.service)return fail('horario_incompativel','O horário não corresponde a esta solicitação.');
+        if(isBooked(slot.id))return fail('horario_ocupado','O horário já está confirmado para outra solicitação.');
+        const active=queue.find(q=>q.request===ref&&(q.status==='aguarda_aprovacao'||q.status==='confirmado'));
+        if(active){
+          if(active.slot===slot.id&&active.status==='aguarda_aprovacao')return result('ja_na_fila','A proposta já está na fila.',{item:{...active}});
+          return fail('solicitacao_ativa','Já existe proposta pendente ou agendamento confirmado para esta solicitação.');
+        }
+        const item={id:'R-'+String(++seq).padStart(3,'0'),request:ref,slot:slot.id,status:'aguarda_aprovacao',type:'agenda'};
+        queue.push(item);log('Agente demo','Proposta de horário',item);
+        return result('proposta','Enviado para revisão. O horário ainda não foi reservado.',{item:{...item}});
+      }
+      if(!own(reasons,args.motivo))return fail('motivo_invalido','Escolha um motivo administrativo fictício.');
+      const same=queue.find(q=>q.request===ref&&q.status==='aguarda_recepcao'&&q.reason===args.motivo);
+      if(same)return result('ja_na_fila','O encaminhamento já está na fila.',{item:{...same}});
+      const item={id:'R-'+String(++seq).padStart(3,'0'),request:ref,reason:args.motivo,status:'aguarda_recepcao',type:'recepcao'};
+      queue.push(item);log('Agente demo','Encaminhamento administrativo',item);
+      return result('encaminhado','Encaminhado para a recepção fictícia.',{item:{...item}});
+    }
+    // Chamadas separadas e não registradas como ferramentas do agente.
+    // Este limite demonstra o fluxo; não substitui autenticação de produção.
+    function reception(action,id){
+      const item=queue.find(x=>x.id===id);
+      if(!item)return fail('nao_encontrado','A solicitação não está na fila.');
+      if(action==='aprovar'&&item.status==='aguarda_aprovacao'){
+        // A operação inteira é síncrona neste simulador de instância única.
+        if(isBooked(item.slot))return fail('conflito','Outra solicitação já ocupou este horário. Recuse e peça uma nova opção.');
+        item.status='confirmado';log('Recepção demo','Agendamento confirmado',item);
+        return result('confirmado','Horário confirmado pela recepção fictícia.');
+      }
+      if(action==='recusar'&&item.status==='aguarda_aprovacao'){
+        item.status='recusado';log('Recepção demo','Proposta recusada',item);
+        return result('recusado','Proposta recusada; nenhum horário foi reservado.');
+      }
+      if(action==='resolver'&&item.status==='aguarda_recepcao'){
+        item.status='resolvido';log('Recepção demo','Encaminhamento resolvido',item);
+        return result('resolvido','Encaminhamento marcado como resolvido.');
+      }
+      return fail('transicao_invalida','Esta decisão não se aplica ao estado atual.');
+    }
+    return Object.freeze({agent,reception,views});
+  }
+  const api=Object.freeze({createAgenda,requests,reasons,slots});
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  else root.ClinicaDemo=api;
+})(globalThis);
+</script>
+<script>(function () {
+  'use strict';
+  const {createAgenda,requests,reasons,slots}=globalThis.ClinicaDemo;
+  let app=createAgenda();
+  const $=id=>document.getElementById(id);
+  const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+  const option=(value,text)=>{const e=make('option',text);e.value=value;return e;};
+  const request=$('request'),slot=$('slot'),reason=$('reason');
+  const labels={aguarda_aprovacao:'Aguardando aprovação',aguarda_recepcao:'Aguardando recepção',confirmado:'Confirmado',recusado:'Recusado',resolvido:'Resolvido'};
+  for(const [id,r] of Object.entries(requests))request.append(option(id,r.name+' · '+(r.service==='primeiro'?'Primeira consulta':'Retorno')));
+  for(const [id,title] of Object.entries(reasons))reason.append(option(id,title));
+  const msg=(id,r)=>{$(id).textContent=r.message;$(id).dataset.error=String(!r.ok);};
+  const actions=(node,item,opts)=>{
+    const row=make('div');row.className='actions';
+    for(const [verb,title,primary] of opts){
+      const button=make('button',title);button.type='button';if(primary)button.className='primary';
+      button.addEventListener('click',()=>{const response=app.reception(verb,item.id);msg('reception-msg',response);if(response.ok){render();$('reception-msg').focus();}});
+      row.append(button);
+    }
+    node.append(row);
+  };
+  function renderSlots(){
+    const prev=slot.value,r=app.agent('listar_horarios',{solicitacao:request.value});
+    slot.replaceChildren(...r.slots.map(s=>option(s.id,s.time+' · '+s.team)));
+    if(r.slots.some(s=>s.id===prev))slot.value=prev;
+    if(!r.slots.length)slot.append(option('','Sem horário livre'));
+    $('propose').disabled=!r.slots.length;
+  }
+  function render(){
+    renderSlots();
+    const view=app.views(),queue=$('queue'),audit=$('audit');
+    queue.replaceChildren();audit.replaceChildren();
+    if(!view.queue.length){const e=make('li','A fila está vazia.');e.className='empty';queue.append(e);}
+    for(const item of view.queue.slice().reverse()){
+      const node=make('li');node.className='ticket';node.dataset.state=item.status;
+      node.append(make('strong',item.id+' · '+requests[item.request].name),make('span',labels[item.status]));
+      const when=slots.find(s=>s.id===item.slot);
+      node.append(make('p',when?when.time+' · '+when.team:reasons[item.reason]));
+      if(item.status==='aguarda_aprovacao')actions(node,item,[['aprovar','Aprovar horário',true],['recusar','Recusar',false]]);
+      if(item.status==='aguarda_recepcao')actions(node,item,[['resolver','Marcar como resolvido',true]]);
+      queue.append(node);
+    }
+    if(!view.audit.length)audit.append(make('li','Nenhuma atividade.'));
+    for(const entry of view.audit.slice().reverse())audit.append(make('li',entry.id+' · '+entry.actor+' · '+entry.event));
+  }
+  $('reception-msg').tabIndex=-1;
+  request.addEventListener('change',renderSlots);
+  $('propose').addEventListener('click',()=>{msg('agent-msg',app.agent('propor_horario',{solicitacao:request.value,horario:slot.value}));render();});
+  $('handoff').addEventListener('click',()=>{msg('agent-msg',app.agent('encaminhar_recepcao',{solicitacao:request.value,motivo:reason.value}));render();});
+  $('reset').addEventListener('click',()=>{app=createAgenda();request.selectedIndex=0;reason.selectedIndex=0;slot.replaceChildren();msg('agent-msg',{ok:true,message:'Nenhuma ação enviada.'});msg('reception-msg',{ok:true,message:'Nenhuma decisão tomada.'});render();});
+  render();
+})();
+</script>
+</body>
+</html>

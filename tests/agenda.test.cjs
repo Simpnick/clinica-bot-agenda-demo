@@ -1,0 +1,15 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {createAgenda}=require('../agenda.js');
+const propose=(d,r='demo-01',s='s01')=>d.agent('propor_horario',{solicitacao:r,horario:s});
+const list=(d,r='demo-01')=>d.agent('listar_horarios',{solicitacao:r}).slots;
+test('lista somente horários compatíveis',()=>assert.deepEqual(list(createAgenda()).map(s=>s.id),['s01','s02','s05']));
+test('propor não reserva',()=>{const d=createAgenda();assert.equal(propose(d).item.status,'aguarda_aprovacao');assert.equal(list(d).length,3);});
+test('só recepção confirma; disponibilidade muda depois',()=>{const d=createAgenda(), id=propose(d).item.id;assert.equal(d.agent('aprovar',{id}).ok,false);assert.equal(d.reception('aprovar',id).ok,true);assert.equal(list(d).length,2);});
+test('impede dupla confirmação do mesmo horário',()=>{const d=createAgenda(),a=propose(d).item.id,b=propose(d,'demo-03').item.id;assert(d.reception('aprovar',a).ok);assert.equal(d.reception('aprovar',b).code,'conflito');assert.equal(d.views().queue[1].status,'aguarda_aprovacao');});
+test('retentativa idempotente e só uma proposta ativa',()=>{const d=createAgenda();const a=propose(d).item;assert.equal(propose(d).item.id,a.id);assert.equal(propose(d,'demo-01','s02').code,'solicitacao_ativa');assert.equal(d.views().audit.length,1);});
+test('rejeita dados extras, compatibilidade errada e IDs desconhecidos',()=>{const d=createAgenda();assert.equal(propose(d,'outro').ok,false);assert.equal(propose(d,'demo-01','s03').ok,false);assert.equal(d.agent('propor_horario',{solicitacao:'demo-01',horario:'s01',telefone:'00'}).ok,false);assert.equal(d.agent('listar_horarios',null).ok,false);assert.equal(d.agent('toString',{}).ok,false);});
+test('recusa sem reserva e aceita nova proposta',()=>{const d=createAgenda();assert(d.reception('recusar',propose(d).item.id).ok);assert(propose(d,'demo-01','s02').ok);assert.equal(list(d).length,3);});
+test('encaminha um motivo restrito e registra resolução',()=>{const d=createAgenda();const args={solicitacao:'demo-02',motivo:'humano'};const a=d.agent('encaminhar_recepcao',args);assert(a.ok);assert.equal(a.item.id,d.agent('encaminhar_recepcao',args).item.id);assert(d.reception('resolver',a.item.id).ok);assert.equal(d.views().audit.length,2);assert.equal(d.agent('encaminhar_recepcao',{...args,motivo:'texto livre'}).ok,false);});
+test('visualização não altera a fila',()=>{const d=createAgenda();propose(d);d.views().queue[0].status='confirmado';assert.equal(d.views().queue[0].status,'aguarda_aprovacao');});
+test('nova instância não carrega dados de outra execução',()=>{const d=createAgenda();propose(d);assert.equal(createAgenda().views().queue.length,0);});
