@@ -29,6 +29,10 @@ Sem dependências npm. `build.cjs` gera um HTML portátil de `pagina.html`, `ui.
 
 Em um ambiente de testes separado, ligar as ferramentas a um backend que valide identidade e permissões, fixe qual clínica e solicitação cada chamada pode acessar, bloqueie dupla reserva em transação no banco e exija aprovação da recepção em uma rota distinta. Testar apenas com fixtures sintéticas. Este projeto não afirma conformidade regulatória, adoção externa ou prontidão clínica.
 
+## Por que uma demo em português do Brasil?
+
+Na [TIC Saúde 2025](https://cetic.br/pt/noticia/uso-de-inteligencia-artificial-avanca-na-saude-brasileira-mas-ainda-se-concentra-em-tarefas-operacionais/), 34% dos estabelecimentos de saúde ofereciam agendamento de consultas online e 18% usavam IA. A demo permite experimentar uma aplicação administrativa desse tipo, em português, sem dados reais e com a equipe decidindo o que é confirmado. Esses percentuais são do setor, não do uso do Clínica Bot.
+
 ## Licença
 
-Código sob [licença MIT](LICENSE). A demonstração não contém arquivos ou histórico do sistema privado da clínica. O contexto brasileiro está descrito na [TIC Saúde 2025, Cetic.br](https://cetic.br/pt/noticia/uso-de-inteligencia-artificial-avanca-na-saude-brasileira-mas-ainda-se-concentra-em-tarefas-operacionais/). Esses dados não representam adoção deste projeto.
+Código sob [licença MIT](LICENSE). A demonstração não contém arquivos ou histórico do sistema privado da clínica.
